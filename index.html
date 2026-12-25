@@ -129,6 +129,7 @@ a.btn{text-decoration:none;display:inline-block}
 .mtabs{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:18px}
 .mtab{cursor:pointer;border:1px solid var(--line);background:rgba(0,0,0,.3);color:var(--cream);border-radius:24px;padding:10px 18px;font-weight:800;font-family:inherit;font-size:15px}
 .mtab.on{background:linear-gradient(180deg,var(--flame),var(--ember));color:#2a1503;border-color:var(--flame)}
+.mlink{display:inline-block;text-decoration:none;border:1px solid var(--line);background:rgba(0,0,0,.3);color:var(--cream);border-radius:24px;padding:10px 18px;font-weight:800;font-size:15px}
 /* ── 이상형 토너먼트 (메인) ── */
 .ipanels{display:grid;grid-template-columns:1fr;gap:16px}
 @media(min-width:1000px){.ipanels{grid-template-columns:1fr 1fr}}
@@ -256,6 +257,7 @@ body.joiner{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none
     <div class="mtabs">
       <button class="mtab on" data-mode="praise" type="button">🔥 찬양 토너먼트</button>
       <button class="mtab" data-mode="ideal" type="button">💘 이상형 토너먼트</button>
+      <a class="mlink" href="seollem.html">💗 설렘 토너먼트</a>
     </div>
     <div id="praiseHome">
     <div class="big">🎄 오늘 밤, 가장 사랑받는 찬양은?</div>
@@ -297,7 +299,7 @@ body.joiner{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none
         <div style="font-weight:800;margin-bottom:10px">📋 곡 목록 (복음성가)</div>
         <div id="rosterPreview" class="logbox" style="max-height:300px"></div>
         <div class="tag" style="margin-top:8px">총 <b id="songTotal" class="hook">0</b>곡</div>
-        <div class="tag" style="margin-top:4px;opacity:.6">버전 2026.10.04-IDEAL64</div>
+        <div class="tag" style="margin-top:4px;opacity:.6">버전 2026.12.25-SEOLLEM64</div>
       </div>
     </div>
     </div><!-- /praiseHome -->
@@ -1207,6 +1209,7 @@ function hostInit(){
       $("mainSub").textContent="남성 1:1 · 여성 1:1 동시 대결 → 반대 성별 투표 → 우승자 사진 공개";}
   }
   document.querySelectorAll(".mtab").forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+  if(location.hash==="#ideal")setMode("ideal");   /* 설렘 토너먼트 화면에서 이상형을 눌러 온 경우 */
   window.addEventListener("beforeunload",e=>{if(appMode==="ideal"&&I.phase!=="idle"&&I.entries.size){e.preventDefault();e.returnValue="";}});
 
   function clearIdeal(){I.phase="idle";I.pend.clear();I.upA.clear();I.upQ=[];I.entries.clear();I.voters.clear();I.br={M:null,F:null};I.stats.clear();I.busy=false;
