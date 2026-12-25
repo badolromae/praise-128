@@ -500,7 +500,7 @@ body[data-theme] .btn:disabled{opacity:.65}body[data-theme] .ibox.lose{opacity:.
         <div style="font-weight:800;margin-bottom:10px">📋 곡 목록 (복음성가)</div>
         <div id="rosterPreview" class="logbox" style="max-height:300px"></div>
         <div class="tag" style="margin-top:8px">총 <b id="songTotal" class="hook">0</b>곡</div>
-        <div class="tag" style="margin-top:4px;opacity:.6">버전 2026.12.25-GAME</div>
+        <div class="tag" style="margin-top:4px;opacity:.6">버전 2026.12.25-GAME2</div>
       </div>
     </div>
     </div><!-- /praiseHome -->
@@ -796,11 +796,12 @@ var Link=(function(){
   /* ---- 중계 서버 연결 하나 (MQTT 3.1.1, WebSocket) ---- */
   const str=s=>{const b=te.encode(s);return cat([b.length>>8,b.length&255],b);};
   const pkt=(h,b)=>{const l=[h];let n=b.length;do{let x=n%128;n=(n-x)/128;if(n)x|=128;l.push(x);}while(n);return cat(l,b);};
-  function Broker(cfg,room,subs,got){
+  function Broker(cfg,room,subs,got,calm){
     const b=Em({run:false,ready:false,few:!!cfg.r});
     let ws=null,buf=cat(),n=0,tm=null,tk=null,seen=0,sent=0,asked=0,t0=0,line=[],bag=0,fill=0,lt=null,outQ=Promise.resolve(),inQ=Promise.resolve();
     const put=u=>{if(ws&&ws.readyState===1){sent=now();try{ws.send(u);}catch(_){}}};
-    const again=()=>{if(b.run&&!tm)tm=setTimeout(()=>{tm=null;open();},Math.min(8000,400*Math.pow(1.8,n++)));};
+    /* 다시 걸기. 다른 서버로 잘 되고 있으면(calm) 막힌 서버에는 뜸하게 걸어 봄 */
+    const again=()=>{if(b.run&&!tm)tm=setTimeout(()=>{tm=null;open();},Math.min(calm&&calm()?45000:8000,400*Math.pow(1.8,n++)));};
     function drop(){const w=ws,was=b.ready;ws=null;b.ready=false;line=[];
       if(w){w.onopen=w.onmessage=w.onclose=w.onerror=null;try{w.close();}catch(_){}}
       if(was)b.emit("down");again();}
@@ -808,6 +809,7 @@ var Link=(function(){
       if(!b.run||ws)return;
       let w;try{w=new WebSocket(cfg.u,"mqtt");}catch(_){again();return;}
       ws=w;w.binaryType="arraybuffer";buf=cat();t0=seen=now();
+      setTimeout(()=>{if(ws===w&&w.readyState===0)drop();},Math.min(15000,5000+2500*n));      /* 답 없이 멈춘 연결은 5초 만에 버리고 다시 */
       w.onopen=()=>put(pkt(0x10,cat(str("MQTT"),[4,cfg.n?0xC2:2,0,60],str("jt"+rnd(14)),cfg.n?str(cfg.n):[],cfg.n?str(cfg.p):[])));
       w.onclose=w.onerror=()=>{if(ws===w)drop();};
       w.onmessage=e=>{if(ws===w){seen=now();feed(new Uint8Array(e.data));if(line.length)next();}};
@@ -826,7 +828,7 @@ var Link=(function(){
     }
     function tick(){const t=now();
       if(!ws)return;
-      if(!b.ready){if(t-t0>9000)drop();return;}
+      if(!b.ready){if(t-t0>20000)drop();return;}             /* 연결은 됐는데 접속 답이 10초 가까이 걸릴 때가 있음(HiveMQ) */
       if(asked>seen){if(t-asked>12000)drop();}               /* 물었는데 답이 없을 때만 끊음. 가려진 창은 타이머가 1분에 한 번이라 조용한 시간만으로는 알 수 없음 */
       else if(t-seen>9000||t-sent>20000){asked=t;put(pkt(0xC0,[]));}}
     /* 말 수가 정해진 서버에는 줄을 세워 나눠 보냄. 줄에 있는 말을 다시 보내려 하면 새 말로 바꿔치기만 함 */
@@ -875,7 +877,7 @@ var Link=(function(){
     /* 같은 방을 두 창에서 열면 폰이 둘로 갈라지므로, 방 하나는 창 하나만 씁니다. 창끼리의 순서는 브라우저가 지켜 줍니다 */
     const own=()=>new Promise(ok=>{
       if(!navigator.locks||!navigator.locks.request||typeof AbortController==="undefined"){ok(true);return;}
-      const ac=new AbortController(),t=setTimeout(()=>ac.abort(),1200);      /* 새로고침 직후엔 앞 화면이 놓을 때까지 조금 기다림 */
+      const ac=new AbortController(),t=setTimeout(()=>ac.abort(),2500);      /* 새로고침 직후엔 앞 화면이 놓을 때까지 조금 기다림 */
       navigator.locks.request("jt8/"+id,{signal:ac.signal},()=>{clearTimeout(t);if(L.destroyed)return;ok(true);return new Promise(r=>{free=r;});})
         .catch(e=>{clearTimeout(t);ok(!(e&&e.name==="AbortError"));});});
 
@@ -955,7 +957,8 @@ var Link=(function(){
       p2p();
       if(relayable)roomOf(id).then(r=>{
         if(L.destroyed)return;room=r;
-        brs=BROKERS.map(cfg=>{const b=Broker(cfg,r,["h/#"],got);
+        brs=BROKERS.map(cfg=>{const b=Broker(cfg,r,["h/#"],got,()=>brs.some(x=>x.ready));
+          b.on("down",()=>brs.forEach(x=>{if(x!==b&&!x.ready)x.check();}));      /* 하나가 끊기면 쉬던 서버도 바로 다시 걸어 봄 */
           b.on("up",()=>{if(L.destroyed)return;relay="ok";b.pub("a",{k:"h",i:inst});via.forEach(c=>{if(c.live&&c.b===b)c.flush();});opened();});
           b.start();return b;});
         wt=setTimeout(noRelay,9000);
